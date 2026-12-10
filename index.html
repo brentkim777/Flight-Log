@@ -86,9 +86,6 @@ svg{display:block}
 .meta b{color:var(--ink);font-weight:650}
 .bubble{padding:10px 15px;border-radius:20px 20px 20px 6px;background:var(--in);color:var(--in-ink);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.45}
 .out .bubble{background:var(--out);color:var(--out-ink);border-color:transparent;border-radius:20px 20px 6px 20px}
-.msg[data-edit]{cursor:pointer;-webkit-tap-highlight-color:transparent}
-.msg[data-edit]:active .bubble{filter:brightness(.95)}
-.msg[data-edit]:focus-visible{outline:none}.msg[data-edit]:focus-visible .bubble{outline:2px solid var(--accent);outline-offset:2px}
 .new{font-size:11px;font-weight:700;line-height:1.6;padding:0 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
 .typing{display:inline-flex;gap:5px;align-items:center;padding:15px 16px}
 .typing i{width:7px;height:7px;border-radius:50%;background:var(--faint);animation:bounce 1.2s infinite}
@@ -464,7 +461,7 @@ function flightCard(A, tzs) {
 function msgHTML(it, o = {}) {
   if (it.kind === 'div') return `<div class="sep" data-key="${it.key}"><span>${I[it.phase]}${esc(it.label)}${o.time ? ' · ' + clock(it.t, it.tz) : ''}</span></div>`;
   const l = label(it);
-  return `<article class="msg ${o.out ? 'out' : 'in'}" data-key="${it.key}"${o.edit ? ` data-edit="${it.i}" role="button" tabindex="0" aria-label="Edit entry"` : ''}>` +
+  return `<article class="msg ${o.out ? 'out' : 'in'}" data-key="${it.key}">` +
     `<div class="meta"><b>${esc(l.main)}</b><span>${esc(l.sub)}</span>${o.isNew ? '<span class="new">New</span>' : ''}</div>` +
     (o.hide ? `<div class="bubble typing" aria-label="Typing"><i></i><i></i><i></i></div>` : `<div class="bubble">${esc(it.e.text)}</div>`) +
     `</article>`;
@@ -533,8 +530,8 @@ function viewRecord() {
 }
 function drawRecLog(scroll) {
   const log = $('#log'); if (!log) return;
-  log.innerHTML = items(S.rec).map(it => msgHTML(it, {edit: true, time: true, out: true})).join('') + (S.rec.entries.length ? '' :
-    `<div class="card empty">Nothing logged yet. Start at the airport: the gate, the snack, how you feel.<br><br>Tap <b>Boarding</b> on the plane and <b>Wheels up</b> at takeoff. Tap any message later to fix it.</div>`);
+  log.innerHTML = items(S.rec).map(it => msgHTML(it, {time: true, out: true})).join('') + (S.rec.entries.length ? '' :
+    `<div class="card empty">Nothing logged yet. Start at the airport: the gate, the snack, how you feel.<br><br>Tap <b>Boarding</b> on the plane and <b>Wheels up</b> at takeoff.<br><br>Once you log a message it's locked in. No going back to edit.</div>`);
   if (scroll) { const last = log.lastElementChild; last?.classList.add('appear'); $('#composer')?.scrollIntoView({block: 'end', behavior: 'smooth'}); }
 }
 
@@ -733,17 +730,6 @@ function openRepSettings() {
       if (s === 'toRecord') { S.role = 'record'; save(); render(); }
     });
 }
-function openEntryEditor(i) {
-  const e = S.rec.entries[i]; if (!e) return;
-  sheet(`<h2>Edit entry</h2><p class="muted small">Logged at ${clock(e.t, e.tz)}</p>
-    <label class="sr" for="et">Entry text</label><textarea id="et" class="input" rows="5">${esc(e.text)}</textarea>
-    <div class="btns"><button class="btn primary" data-s="save">Save</button><button class="btn danger" data-s="del">Delete</button><button class="btn plain" data-s="close">Cancel</button></div>`,
-  (s, b) => {
-    if (s === 'save') { const v = $('#et').value.trim(); if (v) { e.text = v; save(); } closeSheet(); drawRecLog(); }
-    if (s === 'del' && arm(b, 'Tap again to delete')) { S.rec.entries.splice(i, 1); save(); closeSheet(); drawRecLog(); updSaved(); }
-  });
-}
-
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   if (e.target.closest('.scrim')) return;
@@ -760,12 +746,6 @@ document.addEventListener('click', e => {
   }
   const ph = e.target.closest('[data-phase]');
   if (ph) return onPhase(ph.dataset.phase);
-  const ed = e.target.closest('[data-edit]');
-  if (ed && S.role === 'record') openEntryEditor(+ed.dataset.edit);
-});
-document.addEventListener('keydown', e => {
-  const ed = e.target.closest?.('[data-edit]');
-  if (ed && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openEntryEditor(+ed.dataset.edit); }
 });
 
 function tick() {
