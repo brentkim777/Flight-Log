@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f2f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e11" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Flight Log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Flight Log</title>
+<style>
+/* VOICE: warm and personal, like a message thread from someone you love
+   IDEA: a chat thread crossed with an in-flight map: his notes arrive as bubbles while a little plane crosses the progress bar
+   PICTURE: the flight card (big timer, progress bar, three-step tracker), then the thread
+   COLOUR and TYPE: soft neutral ground, one coral accent, follows the phone's light/dark setting; the phone's own system font
+   LAYOUT: one column, large title, flight card, feed, composer docked at the bottom */
+:root{
+  color-scheme:light dark;
+  --bg:#f2f3f6;--card:#fff;--card2:#f6f7f9;--ink:#15171c;--muted:#646b78;--faint:#99a0ac;--line:#e3e5ea;
+  --accent:#d33f2a;--accent-2:#ff8a4c;--accent-text:#b8341f;--on-accent:#fff;--tint:#fdebe7;--tint-2:rgba(211,63,42,.22);
+  --out:#fde3dd;--out-ink:#3b130c;--in:#fff;--in-ink:#15171c;
+  --bad:#c7321f;--warn:#9a5b00;
+  --shadow:0 1px 2px rgba(17,20,28,.05),0 6px 20px rgba(17,20,28,.06);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0d0e11;--card:#17191e;--card2:#1d2026;--ink:#f0f1f3;--muted:#a2a8b3;--faint:#6f7682;--line:#2a2e36;
+  --accent:#ff735e;--accent-2:#ffa067;--accent-text:#ff8d7a;--on-accent:#230b06;--tint:rgba(255,115,94,.13);--tint-2:rgba(255,115,94,.3);
+  --out:#3a1f1a;--out-ink:#ffe4de;--in:#1f2228;--in-ink:#f0f1f3;
+  --bad:#ff8b7c;--warn:#ffbe5c;--shadow:0 1px 0 rgba(255,255,255,.03),0 8px 24px rgba(0,0,0,.35)}}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;min-height:100dvh;
+  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+svg{display:block}
+
+/* header */
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:6px}
+.top h1{margin:0;font-size:30px;line-height:1.1;font-weight:760;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
+.status{margin:6px 0 0;color:var(--muted);font-size:15px}
+.actions{display:flex;gap:8px;align-items:center;flex:none;padding-top:2px}
+.icon-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow);padding:0}
+.icon-btn[aria-pressed=true]{color:var(--accent)}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+.pad{padding:18px}
+.flight{padding:20px 18px 16px;background:radial-gradient(130% 100% at 100% 0%,var(--tint) 0%,transparent 62%),var(--card)}
+.clock{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big{font-size:44px;line-height:1;font-weight:760;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big-label{color:var(--muted);font-size:15px}
+.progress{margin:20px 0 0;padding:0 12px}
+.track{position:relative;height:6px;border-radius:99px;background:var(--line)}
+.fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent-2),var(--accent));transition:width 1s linear}
+.plane{position:absolute;top:50%;left:0;width:26px;height:26px;margin:-13px 0 0 -13px;color:var(--accent);transform:rotate(90deg);transition:left 1s linear;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+.plane svg{width:26px;height:26px}
+.ends{display:flex;justify-content:space-between;gap:8px;margin:10px -12px 0;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+.ends span:nth-child(2){color:var(--muted);font-weight:600}
+
+/* boarding / wheels up / landed tracker */
+.steps{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px}
+.steps::before,.steps::after{content:"";position:absolute;top:22px;left:16.67%;height:2px;border-radius:2px}
+.steps::before{right:16.67%;background:var(--line)}
+.steps::after{width:calc(var(--p,0) * 33.33%);background:var(--accent);transition:width .4s}
+.step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 2px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dot{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--line);color:var(--faint);transition:background .2s,border-color .2s}
+.dot svg{width:21px;height:21px}
+.step b{font-size:14px;font-weight:650;line-height:1.2}
+.step small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.2}
+.step.done .dot{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.step.next .dot{border-color:var(--accent);color:var(--accent);animation:ring 2.4s ease-out infinite}
+.step:focus-visible{outline:none}.step:focus-visible .dot{outline:2px solid var(--accent);outline-offset:3px}
+
+/* thread */
+.feed{display:flex;flex-direction:column;gap:14px;padding:2px 0 4px}
+.msg{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:86%;align-self:flex-start}
+.msg.out{align-self:flex-end;align-items:flex-end}
+.meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.meta b{color:var(--ink);font-weight:650}
+.bubble{padding:10px 15px;border-radius:20px 20px 20px 6px;background:var(--in);color:var(--in-ink);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.45}
+.out .bubble{background:var(--out);color:var(--out-ink);border-color:transparent;border-radius:20px 20px 6px 20px}
+.msg[data-edit]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.msg[data-edit]:active .bubble{filter:brightness(.95)}
+.msg[data-edit]:focus-visible{outline:none}.msg[data-edit]:focus-visible .bubble{outline:2px solid var(--accent);outline-offset:2px}
+.new{font-size:11px;font-weight:700;line-height:1.6;padding:0 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
+.typing{display:inline-flex;gap:5px;align-items:center;padding:15px 16px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--faint);animation:bounce 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.appear{animation:appear .35s cubic-bezier(.2,.8,.2,1)}
+.sep{display:flex;justify-content:center}
+.sep span{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.sep svg{width:14px;height:14px}
+.empty{padding:22px 18px;text-align:center;color:var(--muted);font-size:15px}
+.empty b{color:var(--ink)}
+.end,.saved{margin:0;text-align:center;color:var(--faint);font-size:13px}
+.saved.bad{color:var(--bad);font-weight:600}
+
+/* composer */
+.composer{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;align-items:flex-end;padding:6px 6px 6px 8px;
+  background:var(--card);border:1px solid var(--line);border-radius:28px;box-shadow:0 10px 30px rgba(17,20,28,.14)}
+.composer:focus-within{border-color:var(--accent)}
+.composer textarea{flex:1;min-height:44px;max-height:38vh;padding:10px 8px;border:0;outline:0;background:transparent;color:var(--ink);font:16px/1.4 var(--sans);resize:none;display:block}
+.send{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;cursor:pointer;transition:opacity .15s,transform .15s;padding:0}
+.send:disabled{opacity:.35;cursor:default}
+.send:not(:disabled):active{transform:scale(.94)}
+
+/* buttons and fields */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 20px;border:0;border-radius:16px;
+  font:600 16px/1.2 var(--sans);cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:center;transition:transform .12s,filter .12s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn.soft{background:var(--tint);color:var(--accent-text)}
+.btn.plain{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+.btn.sm{min-height:40px;padding:0 14px;border-radius:99px;font-size:15px}
+.btn.center{align-self:center}
+.btn.file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.stack,.btns.col{display:flex;flex-direction:column;gap:10px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btns:not(.col)>*{flex:1 1 auto}
+.wide{width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea.input,input[type=text],input[type=number],input[type=datetime-local]{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card2);color:var(--ink);font:16px/1.4 var(--sans);display:block}
+textarea.input{resize:none}
+::placeholder{color:var(--faint)}
+.fld{display:grid;gap:7px;margin-top:14px;font-size:14px;font-weight:600;color:var(--muted)}
+.times{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:8px;font-size:15px;color:var(--muted)}
+.times span:first-child,.times span:nth-child(6){color:var(--ink);font-weight:600;min-width:3.2em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.switch{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;margin-top:12px;padding:0 4px;cursor:pointer;font-weight:600}
+.switch input{position:absolute;right:4px;z-index:1;width:52px;height:32px;margin:0;opacity:0;cursor:pointer}
+.switch i{flex:none;width:52px;height:32px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.switch input:checked+i{background:var(--accent)}
+.switch input:checked+i::after{transform:translateX(20px)}
+.switch input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.or{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:var(--faint);font-size:13px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.err{min-height:1.4em;margin:10px 0 0;color:var(--bad);font-size:14px}
+.muted{color:var(--muted)}.small{font-size:14px}.warn{color:var(--warn)}
+details{margin-top:12px}
+summary{min-height:44px;display:flex;align-items:center;color:var(--muted);font-weight:600;cursor:pointer}
+
+/* welcome */
+.welcome{padding:22px 20px 20px;overflow:hidden;background:radial-gradient(120% 70% at 50% 0%,var(--tint) 0%,transparent 70%),var(--card)}
+.art{width:100%;height:auto;max-height:130px;margin:0 auto 6px}
+.art .a1{fill:var(--accent);color:var(--accent)}.art .a2{fill:var(--accent-2)}
+.art text{fill:var(--faint);font:600 11px var(--sans)}
+.hero{margin:6px 0 4px;font-size:36px;line-height:1.05;font-weight:780;letter-spacing:-.035em}
+.lede{margin:0 0 18px;font-size:19px;line-height:1.35;color:var(--muted);text-wrap:balance}
+.sample{padding:14px;border-radius:18px;background:var(--bg);margin-bottom:6px}
+.fine{margin:0 0 16px;font-size:13px;color:var(--faint)}
+.stack+.fine{margin:14px 0 0}
+
+/* banners, sheets, toast */
+.hint{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:18px;border:1px dashed var(--line);color:var(--muted);font-size:14px}
+.hint b{color:var(--ink)}
+.hint.warn{border-style:solid;border-color:var(--warn);color:var(--warn)}
+.scrim{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,10,14,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fade .2s}
+.sheet{width:min(560px,100%);max-height:90dvh;overflow:auto;padding:10px 20px max(22px,env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:var(--card);box-shadow:0 -12px 40px rgba(0,0,0,.22);animation:up .3s cubic-bezier(.2,.8,.2,1)}
+.sheet::before{content:"";display:block;width:40px;height:5px;margin:0 auto 16px;border-radius:99px;background:var(--line)}
+.sheet h2{margin:0 0 6px;font-size:23px;line-height:1.2;letter-spacing:-.02em}
+.sheet p{margin:6px 0}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:20;width:max-content;max-width:calc(100% - 32px);padding:12px 16px;border-radius:16px;
+  background:var(--ink);color:var(--bg);font-size:15px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translate(-50%,12px);transition:opacity .25s,transform .25s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+@keyframes ring{0%{box-shadow:0 0 0 0 var(--tint-2)}70%,100%{box-shadow:0 0 0 12px transparent}}
+@keyframes bounce{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+@keyframes appear{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:360px){.top h1{font-size:26px}.big{font-size:38px}.step b{font-size:13px}.msg{max-width:92%}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+{
+const KEY = 'flightlog.v1', MIN = 60000, SPEED = 60;
+const PH = [['boarding', 'Boarding', 'on the plane'], ['takeoff', 'Wheels up', 'at takeoff'], ['landed', 'Landed', 'on landing']];
+const app = document.getElementById('app');
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const blank = () => ({boarding: null, takeoff: null, landed: null});
+const fresh = () => ({v: 1, role: null, draft: '',
+  rec: {name: '', route: '', anchors: blank(), anchorTz: {}, entries: [], hisMin: null, herMin: null},
+  rep: {log: null, anchors: blank(), herMin: null, practice: false, seen: [], sound: true}});
+
+let S = load(), saveOk = true, swState = 'pending', deferredPrompt = null, shown = [], typing = Promise.resolve();
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s && s.v === 1) { const d = fresh(); return {...d, ...s, rec: {...d.rec, ...s.rec}, rep: {...d.rep, ...s.rep}}; }
+  } catch (e) {}
+  return fresh();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; }
+  updSaved();
+}
+let persistAsked = false;
+function askPersist() { if (persistAsked) return; persistAsked = true; try { navigator.storage?.persist?.().catch(() => {}); } catch (e) {} }
+
+/* ---------- time ---------- */
+function dur(ms) {
+  ms = Math.max(0, ms);
+  const m = Math.floor(ms / MIN), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d ? `${d}d ${h % 24}h ${pad(m % 60)}m` : h ? `${h}h ${pad(m % 60)}m` : `${m}m`;
+}
+function clock(t, tz) {
+  if (tz == null) tz = new Date(t).getTimezoneOffset();
+  const d = new Date(t - tz * MIN);
+  return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+}
+const hm = v => v ? [Math.floor(v / 60), v % 60] : ['', ''];
+const toInput = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+/* ---------- the log model ---------- */
+// His anchors, with fallbacks if he forgot to tap something.
+function hisA(log) {
+  const a = log.anchors || {}, ts = log.entries.map(e => e.t), first = ts.length ? Math.min(...ts) : null;
+  const takeoff = a.takeoff ?? a.boarding ?? first;
+  return {boarding: a.boarding ?? takeoff, takeoff, landed: a.landed ?? null};
+}
+// Which part of the trip an entry belongs to, and how long after that part began.
+function seg(e, A) {
+  if (A.landed != null && e.t >= A.landed) return ['landed', e.t - A.landed];
+  if (A.takeoff != null && e.t >= A.takeoff) return ['air', e.t - A.takeoff];
+  return ['ground', e.t - (A.boarding ?? e.t)];
+}
+function items(log) {
+  const A = hisA(log), a = log.anchors || {}, tz = log.anchorTz || {}, out = [];
+  for (const [k, label] of PH) if (a[k] != null) out.push({kind: 'div', phase: k, t: a[k], tz: tz[k], label, key: 'd-' + k});
+  log.entries.forEach((e, i) => { const [sg, off] = seg(e, A); out.push({kind: 'entry', e, i, seg: sg, off, t: e.t, key: 'e' + e.t + '-' + i}); });
+  out.sort((x, y) => x.t - y.t || (x.kind === 'div' ? -1 : 1));
+  return out;
+}
+function label(it) {
+  const c = clock(it.e.t, it.e.tz);
+  if (it.seg === 'air') return {main: '+' + dur(it.off), sub: c};
+  if (it.seg === 'landed') return {main: c, sub: 'landed'};
+  return {main: c, sub: 'on the ground'};
+}
+function phaseNow(A) {
+  if (A.landed != null) return ['landed', A.landed];
+  if (A.takeoff != null) return ['takeoff', A.takeoff];
+  if (A.boarding != null) return ['boarding', A.boarding];
+  return [null, null];
+}
+const PHASE_TEXT = {boarding: 'Boarding', takeoff: 'In the air', landed: 'Landed'};
+
+// Replay: when each line unlocks on her phone.
+function herCtx() {
+  const r = S.rep, a = r.log.anchors || {};
+  const hisDur = a.takeoff != null && a.landed != null ? a.landed - a.takeoff : null;
+  const hisRef = r.log.hisMin ? r.log.hisMin * MIN : hisDur;   // his scheduled flight time, else what he tapped
+  const herMin = r.herMin ?? r.log.herMin;
+  const scale = herMin && hisRef > 0 ? herMin * MIN / hisRef : 1;
+  return {H: r.anchors, scale, sp: r.practice ? SPEED : 1, hisDur, hisRef, herMin};
+}
+function unlockAt(it, c) {
+  const H = c.H;
+  if (it.kind === 'div') {
+    const later = PH.slice(PH.findIndex(p => p[0] === it.phase)).map(p => H[p[0]]).filter(v => v != null);
+    return later.length ? Math.min(...later) : Infinity;
+  }
+  if (it.seg === 'ground') {
+    const b = H.boarding ?? H.takeoff ?? H.landed;
+    if (b == null) return Infinity;
+    let u = b + it.off / c.sp;
+    if (H.takeoff != null) u = Math.min(u, H.takeoff);
+    if (H.landed != null) u = Math.min(u, H.landed);
+    return u;
+  }
+  if (it.seg === 'air') {
+    if (H.takeoff == null) return H.landed ?? Infinity;
+    let u = H.takeoff + it.off * c.scale / c.sp;
+    if (H.landed != null) u = Math.min(u, H.landed);
+    return u;
+  }
+  return H.landed == null ? Infinity : H.landed + it.off / c.sp;
+}
+
+/* ---------- export / import ---------- */
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function exportObj() {
+  const r = S.rec;
+  return {app: 'flightlog', v: 1, name: r.name, route: r.route, hisMin: r.hisMin || null, herMin: r.herMin || null, anchors: r.anchors, anchorTz: r.anchorTz || {},
+    entries: r.entries.map(e => ({t: e.t, tz: e.tz, text: e.text}))};
+}
+async function encode(obj) {
+  const json = JSON.stringify(obj);
+  if ('CompressionStream' in window) {
+    try {
+      const buf = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+      return 'FLOG1:' + b64(new Uint8Array(buf));
+    } catch (e) {}
+  }
+  return 'FLOG0:' + b64(new TextEncoder().encode(json));
+}
+async function decode(text) {
+  text = String(text || '').trim();
+  const m = text.replace(/\s+/g, '').match(/FLOG([01]):([A-Za-z0-9_-]+)/);
+  let json;
+  if (m) {
+    const bytes = unb64(m[2]);
+    if (m[1] === '1') {
+      if (!('DecompressionStream' in window)) throw new Error('This browser is too old to open that code. Update iOS and try again.');
+      json = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    } else json = new TextDecoder().decode(bytes);
+  } else if (text.startsWith('{')) json = text;
+  else throw new Error("That doesn't look like a flight log code.");
+  let o;
+  try { o = JSON.parse(json); } catch (e) { throw new Error('The code got cut off. Ask for it again, or use the file.'); }
+  if (!o || o.app !== 'flightlog' || !Array.isArray(o.entries)) throw new Error("That doesn't look like a flight log.");
+  const num = v => typeof v === 'number' && isFinite(v) ? v : null;
+  const a = o.anchors || {};
+  return {
+    name: String(o.name || '').slice(0, 40), route: String(o.route || '').slice(0, 40),
+    hisMin: num(o.hisMin) > 0 && o.hisMin < 3000 ? o.hisMin : null, herMin: num(o.herMin) > 0 && o.herMin < 3000 ? o.herMin : null,
+    anchors: {boarding: num(a.boarding), takeoff: num(a.takeoff), landed: num(a.landed)},
+    anchorTz: Object.fromEntries(Object.entries(o.anchorTz || {}).filter(([k, v]) => PH.some(p => p[0] === k) && num(v) != null)),
+    entries: o.entries.filter(e => e && num(e.t) != null && typeof e.text === 'string').map(e => ({t: e.t, tz: num(e.tz), text: e.text.slice(0, 5000)})).sort((x, y) => x.t - y.t)
+  };
+}
+function readable(log) {
+  const L = [`${log.name ? log.name + "'s flight log" : 'Flight log'}${log.route ? ' · ' + log.route : ''}`, ''];
+  for (const it of items(log)) {
+    if (it.kind === 'div') { L.push(`---- ${it.label} ${clock(it.t, it.tz)} ----`, ''); continue; }
+    const l = label(it);
+    L.push(`[${l.main} · ${l.sub}]`, it.e.text, '');
+  }
+  return L.join('\n');
+}
+async function shareOrSave(name, body) {
+  const file = new File([body], name, {type: 'text/plain'});
+  try {
+    if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: name}); return 'shared'; }
+  } catch (e) { if (e.name === 'AbortError') return 'cancel'; }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    return 'saved';
+  } catch (e) { return 'fail'; }
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  try {
+    const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+  } catch (e) { return false; }
+}
+function importLog(log) {
+  S.rep.log = log; S.rep.anchors = blank(); S.rep.seen = []; S.role = 'replay'; save(); render();
+  toast(`Loaded ${log.entries.length} entries. No peeking: tap Boarding when you get on the plane.`);
+}
+
+/* ---------- sound ---------- */
+let ac = null;
+function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; }
+function blip(force) {
+  if (!S.rep.sound && !force) return;
+  const a = audio(); if (!a) return;
+  try {
+    [[880, 0], [1320, .09]].forEach(([f, d]) => {
+      const t = a.currentTime + d, o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.08, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + .32);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + .34);
+    });
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', audio, {once: true});
+
+/* ---------- icons (Material icon paths, Apache 2.0) ---------- */
+const svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
+const PLANE = '<path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>';
+const I = {
+  boarding: svg('<path fill="currentColor" d="M22 10V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v4a2 2 0 0 1 0 4v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 1 0-4zm-2-1.46a4 4 0 0 0 0 6.92V18H4v-2.54a4 4 0 0 0 0-6.92V6h16zM11 15h2v2h-2zm0-4h2v2h-2zm0-4h2v2h-2z"/>'),
+  takeoff: svg('<path fill="currentColor" d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"/>'),
+  landed: svg('<path fill="currentColor" d="M2.5 19h19v2h-19v-2zm7.18-5.73l4.35 1.16 5.31 1.42c.8.21 1.62-.26 1.84-1.06.21-.8-.26-1.62-1.06-1.84l-5.31-1.42-2.76-9.02L10.12 2v8.28L5.15 8.95l-.93-2.32-1.45-.39v5.17l1.6.43 5.31 1.43z"/>'),
+  plane: svg(PLANE),
+  more: svg('<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'),
+  send: svg('<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
+  soundOn: svg('<path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>'),
+  soundOff: svg('<path fill="currentColor" d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/>')
+};
+
+/* ---------- ui helpers ---------- */
+function toast(msg) {
+  let t = $('#toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 3400);
+}
+function sheet(html, handler) {
+  closeSheet();
+  const el = document.createElement('div');
+  el.className = 'scrim';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.append(el);
+  el.addEventListener('click', e => {
+    if (e.target === el) return closeSheet();
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    if (b.dataset.s === 'close') return closeSheet();
+    handler && handler(b.dataset.s, b, el);
+  });
+  return el;
+}
+function closeSheet() { document.querySelector('.scrim')?.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+function arm(b, label) { if (b.dataset.armed) return true; b.dataset.armed = '1'; b.textContent = label; return false; }
+function updSaved() {
+  const el = $('#saved'); if (!el) return;
+  const n = S.rec.entries.length;
+  el.className = 'saved' + (saveOk ? '' : ' bad');
+  el.textContent = saveOk ? (n ? `Saved on this phone · ${n} ${n === 1 ? 'entry' : 'entries'}` : '') : "Couldn't save. Send your log now!";
+}
+function installHint() {
+  if (swState === 'fail') return `<div class="hint warn">This copy can't work offline. Open the app from its real web address before the flight.</div>`;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return '';
+  if (deferredPrompt) return `<div class="hint"><span>Install it so it opens offline on the plane.</span><button class="btn primary sm" data-act="install">Install</button></div>`;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) return `<div class="hint"><span>Before the flight: tap <b>Share</b>, then <b>Add to Home Screen</b>, and always open it from there.</span></div>`;
+  return `<div class="hint"><span>Before the flight: open the browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>.</span></div>`;
+}
+function topHTML(title, actions, sub = '') {
+  return `<header class="top"><div><h1>${esc(title)}</h1><p class="status" id="status">${esc(sub)}</p></div><div class="actions">${actions}</div></header>`;
+}
+function stepsHTML(A, tzs) {
+  const nextK = PH.find(([k]) => A[k] == null)?.[0];
+  let last = 0; PH.forEach(([k], i) => { if (A[k] != null) last = i; });
+  return `<div class="steps" id="phases" style="--p:${last}">` + PH.map(([k, l, hint]) => {
+    const t = A[k], cls = t != null ? 'done' : k === nextK ? 'next' : '';
+    return `<button type="button" class="step ${cls}" data-phase="${k}" aria-label="${l}${t != null ? ', marked at ' + clock(t, tzs[k]) + '. Tap to change.' : ''}">` +
+      `<span class="dot">${I[k]}</span><b>${l}</b><small>${t != null ? clock(t, tzs[k]) : hint}</small></button>`;
+  }).join('') + `</div>`;
+}
+function flightCard(A, tzs) {
+  return `<section class="card flight" aria-label="Flight">
+    <div class="clock"><span class="big" id="timer">Ready</span><span class="big-label" id="timerLabel"></span></div>
+    <div class="progress" id="progress" hidden>
+      <div class="track"><div class="fill" id="pfill"></div><span class="plane" id="pplane">${I.plane}</span></div>
+      <div class="ends"><span>Takeoff</span><span id="ptogo"></span><span>Landing</span></div>
+    </div>
+    ${stepsHTML(A, tzs)}
+  </section>`;
+}
+function msgHTML(it, o = {}) {
+  if (it.kind === 'div') return `<div class="sep" data-key="${it.key}"><span>${I[it.phase]}${esc(it.label)}${o.time ? ' · ' + clock(it.t, it.tz) : ''}</span></div>`;
+  const l = label(it);
+  return `<article class="msg ${o.out ? 'out' : 'in'}" data-key="${it.key}"${o.edit ? ` data-edit="${it.i}" role="button" tabindex="0" aria-label="Edit entry"` : ''}>` +
+    `<div class="meta"><b>${esc(l.main)}</b><span>${esc(l.sub)}</span>${o.isNew ? '<span class="new">New</span>' : ''}</div>` +
+    (o.hide ? `<div class="bubble typing" aria-label="Typing"><i></i><i></i><i></i></div>` : `<div class="bubble">${esc(it.e.text)}</div>`) +
+    `</article>`;
+}
+
+/* ---------- views ---------- */
+function render() {
+  closeSheet();
+  if (!S.role) return viewWelcome();
+  if (S.role === 'record') return viewRecord();
+  return S.rep.log ? viewReplay() : viewImport();
+}
+
+function viewWelcome() {
+  app.innerHTML = `
+  <section class="card welcome">
+    <svg class="art" viewBox="0 0 320 112" aria-hidden="true">
+      <defs><linearGradient id="arc" x1="0" x2="1"><stop offset="0" style="stop-color:var(--accent-2)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient></defs>
+      <path d="M22 88 Q160 -10 298 88" fill="none" stroke="url(#arc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>
+      <circle class="a2" cx="22" cy="88" r="7"/><circle class="a1" cx="298" cy="88" r="7"/>
+      <g transform="translate(160 39) rotate(90) translate(-15 -15)" class="a1"><svg width="30" height="30" viewBox="0 0 24 24">${PLANE}</svg></g>
+      <text x="6" y="109">you write</text><text x="314" y="109" text-anchor="end">they read</text>
+    </svg>
+    <h1 class="hero">Flight Log</h1>
+    <p class="lede">A diary you write on your flight, replayed on theirs.</p>
+    <div class="feed sample" aria-hidden="true">
+      <article class="msg in"><div class="meta"><b>+12m</b><span>14:31</span></div><div class="bubble">Wheels up. Already miss you.</div></article>
+      <article class="msg in"><div class="meta"><b>+4h 40m</b><span>18:59</span><span class="new">New</span></div><div class="bubble">Turbulence. Holding the armrest like it's your hand.</div></article>
+      <article class="msg in"><div class="bubble typing"><i></i><i></i><i></i></div></article>
+    </div>
+    <p class="fine">Sample entries</p>
+    <div class="stack">
+      <button class="btn primary" data-act="role-record">I'm flying first: record</button>
+      <button class="btn plain" data-act="role-replay">I'm getting the replay</button>
+    </div>
+    <p class="fine">Everything stays on this phone. No account, no signal needed in the air.</p>
+  </section>${installHint()}`;
+}
+
+function viewRecord() {
+  const r = S.rec;
+  app.innerHTML = topHTML(r.name ? `${r.name}'s flight log` : 'Flight log',
+    `<button class="btn soft sm" data-act="export">Send log</button><button class="icon-btn" data-act="settings" aria-label="More">${I.more}</button>`) +
+    flightCard(r.anchors, r.anchorTz || {}) + `
+    <section class="feed" id="log"></section>
+    <p class="saved" id="saved"></p>
+    <form class="composer" id="composer">
+      <label class="sr" for="msg">New entry</label>
+      <textarea id="msg" rows="1" placeholder="What's going through your head?"></textarea>
+      <button class="send" type="submit" aria-label="Log it">${I.send}</button>
+    </form>${installHint()}`;
+  const ta = $('#msg'), send = $('.send');
+  ta.value = S.draft || '';
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, innerHeight * .38) + 'px'; send.disabled = !ta.value.trim(); };
+  ta.addEventListener('input', () => { S.draft = ta.value; save(); grow(); });
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#composer').requestSubmit(); } });
+  $('#composer').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    S.rec.entries.push({t: Date.now(), tz: new Date().getTimezoneOffset(), text});
+    S.draft = ''; save(); ta.value = ''; grow();
+    drawRecLog(true); askPersist();
+  });
+  grow(); drawRecLog(); updSaved(); tick();
+}
+function drawRecLog(scroll) {
+  const log = $('#log'); if (!log) return;
+  log.innerHTML = items(S.rec).map(it => msgHTML(it, {edit: true, time: true, out: true})).join('') + (S.rec.entries.length ? '' :
+    `<div class="card empty">Nothing logged yet. Start at the airport: the gate, the snack, how you feel.<br><br>Tap <b>Boarding</b> on the plane and <b>Wheels up</b> at takeoff. Tap any message later to fix it.</div>`);
+  if (scroll) { const last = log.lastElementChild; last?.classList.add('appear'); $('#composer')?.scrollIntoView({block: 'end', behavior: 'smooth'}); }
+}
+
+function viewImport() {
+  app.innerHTML = topHTML('Load his log', '', 'Open the file he sent, or paste his code.') + `
+  <section class="card pad">
+    <label class="btn primary file wide">Open file<input type="file" id="file" accept=".txt,.json,text/plain,application/json"></label>
+    <div class="or">or paste the code</div>
+    <label class="sr" for="paste">Code</label>
+    <textarea id="paste" class="input" rows="4" placeholder="FLOG1:..."></textarea>
+    <div class="btns"><button class="btn plain" id="load" type="button">Load log</button></div>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+  <button class="btn plain sm center" data-act="role-record">I'm the one recording</button>${installHint()}`;
+  const fail = e => { $('#err').textContent = e.message || String(e); };
+  $('#load').addEventListener('click', async () => { try { importLog(await decode($('#paste').value)); } catch (e) { fail(e); } });
+  $('#file').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { importLog(await decode(await f.text())); } catch (err) { fail(err); }
+  });
+}
+
+function viewReplay() {
+  const log = S.rep.log;
+  app.innerHTML = topHTML(log.name ? `${log.name}'s flight log` : 'Flight log',
+    `<button class="icon-btn" data-act="sound" aria-pressed="${S.rep.sound}" aria-label="Sound">${S.rep.sound ? I.soundOn : I.soundOff}</button><button class="icon-btn" data-act="settings" aria-label="More">${I.more}</button>`) +
+    flightCard(S.rep.anchors, {}) + `
+    <section class="feed" id="log" aria-live="polite"></section>
+    <p class="end" id="next"></p>${installHint()}`;
+  shown = [];
+  drawReplay(true); tick();
+}
+function reveal(el, text) {
+  return new Promise(res => {
+    const done = () => {
+      if (el && el.isConnected) { el.classList.remove('typing'); el.removeAttribute('aria-label'); el.textContent = text; el.classList.add('appear'); }
+      res();
+    };
+    if (!el || !el.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+    setTimeout(done, 1300);
+  });
+}
+function drawReplay(initial) {
+  const logEl = $('#log'); if (!logEl || !S.rep.log) return;
+  const c = herCtx(), now = Date.now(), its = items(S.rep.log);
+  const vis = its.filter(it => unlockAt(it, c) <= now), keys = vis.map(v => v.key);
+  const prefix = shown.length <= keys.length && shown.every((k, i) => k === keys[i]);
+  let added;
+  if (initial || !prefix) { logEl.innerHTML = ''; shown = []; added = vis; } else added = vis.slice(shown.length);
+  if (added.length || initial) {
+    const seen = new Set(S.rep.seen);
+    const fresh = added.filter(it => it.kind === 'entry' && !seen.has(it.key));
+    const anim = new Set(fresh.slice(-3).map(it => it.key));
+    logEl.querySelector('.empty')?.remove();
+    const box = document.createElement('div');
+    box.innerHTML = added.map(it => msgHTML(it, {isNew: it.kind === 'entry' && !seen.has(it.key), hide: anim.has(it.key)})).join('');
+    const nodes = [...box.children];
+    if (!initial) nodes.forEach(n => n.classList.add('appear'));
+    logEl.append(...nodes);
+    shown = keys;
+    for (const it of fresh) {
+      if (!anim.has(it.key)) continue;
+      const el = logEl.querySelector(`[data-key="${it.key}"] .bubble`);
+      typing = typing.then(() => reveal(el, it.e.text));
+    }
+    if (fresh.length) { fresh.forEach(it => seen.add(it.key)); S.rep.seen = [...seen]; save(); if (!initial) blip(); }
+    if (!vis.length) {
+      const started = phaseNow(S.rep.anchors)[0];
+      logEl.innerHTML = started ? `<div class="card empty">Nothing yet.</div>` :
+        `<div class="card empty">His log is loaded. Nothing to read yet.<br><br>Tap <b>Boarding</b> when you get on the plane. Got a connection? Wait for your last flight.</div>`;
+    } else if (nodes.length && (!initial || fresh.length)) nodes[nodes.length - 1].scrollIntoView({block: 'nearest', behavior: initial ? 'auto' : 'smooth'});
+  }
+  drawNext(its, c, now);
+}
+function drawNext(its, c, now) {
+  const el = $('#next'); if (!el) return;
+  const locked = its.filter(it => it.kind === 'entry' && unlockAt(it, c) > now);
+  // No hints about what's coming: only say so once every entry has unlocked.
+  el.textContent = phaseNow(S.rep.anchors)[0] && !locked.length && its.some(it => it.kind === 'entry') ? 'End of log' : '';
+}
+
+/* ---------- sheets ---------- */
+function openAnchorEditor(mode, k) {
+  const A = mode === 'rec' ? S.rec.anchors : S.rep.anchors, lab = PH.find(p => p[0] === k)[1];
+  sheet(`<h2>${lab}</h2><p class="muted small">Fix the time if you tapped late or by accident.</p>
+    <label class="fld">Time<input type="datetime-local" id="dt" value="${toInput(A[k])}"></label>
+    <div class="btns"><button class="btn primary" data-s="save">Save</button><button class="btn danger" data-s="clear">Clear</button><button class="btn plain" data-s="close">Cancel</button></div>`,
+  (s) => {
+    if (s === 'save') { const t = new Date($('#dt').value).getTime(); if (!isNaN(t)) A[k] = t; }
+    if (s === 'clear') A[k] = null;
+    save(); render();
+  });
+}
+function onPhase(k) {
+  const mode = S.role === 'record' ? 'rec' : 'rep';
+  const A = mode === 'rec' ? S.rec.anchors : S.rep.anchors, lab = PH.find(p => p[0] === k)[1];
+  if (A[k] != null) return openAnchorEditor(mode, k);
+  A[k] = Date.now();
+  if (mode === 'rec') (S.rec.anchorTz ||= {})[k] = new Date().getTimezoneOffset();
+  save(); render(); audio();
+  toast(`${lab} at ${clock(A[k])}. Tap it again to change the time.`);
+  if (mode === 'rec' && k === 'landed') setTimeout(() => toast('Welcome to Korea! Tap Send log when you have signal.'), 3600);
+}
+
+function openExport() {
+  const r = S.rec;
+  let code = '';
+  const el = sheet(`<h2>Send your log</h2>
+    ${r.anchors.landed == null ? `<p class="warn small">You haven't tapped Landed yet. Fine for a test, but tap it before the real send.</p>` : ''}
+    <label class="fld">Your name (shows on her screen)<input type="text" id="nm" maxlength="40" autocomplete="given-name" placeholder="e.g. Alex" value="${esc(r.name)}"></label>
+    <label class="fld">Flight<input type="text" id="rt" maxlength="40" placeholder="e.g. LAX to ICN" value="${esc(r.route)}"></label>
+    <p class="fld" style="margin-bottom:0">Scheduled flight times, so your messages fit her flight</p>
+    <div class="times">
+      <span>Yours</span><input type="number" id="hisH" min="0" max="30" inputmode="numeric" placeholder="h" aria-label="Your flight hours" value="${hm(r.hisMin)[0]}"><span>h</span><input type="number" id="hisM" min="0" max="59" inputmode="numeric" placeholder="m" aria-label="Your flight minutes" value="${hm(r.hisMin)[1]}"><span>m</span>
+      <span>Hers</span><input type="number" id="herH" min="0" max="30" inputmode="numeric" placeholder="h" aria-label="Her flight hours" value="${hm(r.herMin)[0]}"><span>h</span><input type="number" id="herM" min="0" max="59" inputmode="numeric" placeholder="m" aria-label="Her flight minutes" value="${hm(r.herMin)[1]}"><span>m</span>
+    </div>
+    <p class="muted small" id="fitNote"></p>
+    <div class="btns col">
+      <button class="btn primary" data-s="file">Share as a file</button>
+      <button class="btn plain" data-s="copy">Copy code</button>
+      <button class="btn plain" data-s="text">Share code as a message</button>
+    </div>
+    <p class="muted small">On her phone: Flight Log → "I'm getting the replay" → open the file or paste the code. The file is safest; very long codes can get cut off in texts.</p>
+    <details><summary>Show the code</summary><textarea id="code" class="input" rows="4" readonly></textarea></details>
+    <div class="btns col">
+      <button class="btn soft" data-s="preview">Preview it on this phone (fast practice run)</button>
+      <button class="btn plain" data-s="keep">Save a readable copy for yourself</button>
+      <button class="btn plain" data-s="close">Done</button>
+    </div>`, async (s) => {
+      if (!code) await refresh();
+      if (s === 'file') {
+        const res = await shareOrSave(`flight-log-${new Date().toISOString().slice(0, 10)}.txt`, `Flight Log for ${r.name || 'you'}. Open this file in the Flight Log app. No peeking!\n\n${code}\n`);
+        if (res === 'saved') toast('Saved to your downloads. Send her that file.');
+        if (res === 'fail') toast("Couldn't share the file. Try Copy code.");
+      }
+      if (s === 'copy') toast(await copyText(code) ? 'Code copied. Paste it into a message to her.' : 'Copy failed. Use "Show the code" and copy it by hand.');
+      if (s === 'text') {
+        try { await navigator.share({text: code}); } catch (e) { if (e.name !== 'AbortError') toast(await copyText(code) ? "Sharing isn't available here, so the code was copied instead." : "Couldn't share."); }
+      }
+      if (s === 'keep') { const res = await shareOrSave(`my-flight-log-${new Date().toISOString().slice(0, 10)}.txt`, readable(exportObj())); if (res === 'saved') toast('Saved to your downloads.'); }
+      if (s === 'preview') {
+        S.rep.log = await decode(code); S.rep.anchors = blank(); S.rep.seen = []; S.rep.herMin = null; S.rep.practice = true; S.role = 'replay'; save(); render();
+        toast('Practice run: 1 minute = 1 hour. Tap Boarding, then Wheels up. Switch back under More.');
+      }
+    });
+  const nm = $('#nm', el), rt = $('#rt', el);
+  const mins = (h, m) => { const v = (parseInt($(h, el).value, 10) || 0) * 60 + (parseInt($(m, el).value, 10) || 0); return v > 0 ? v : null; };
+  async function refresh() {
+    r.name = nm.value.trim(); r.route = rt.value.trim();
+    r.hisMin = mins('#hisH', '#hisM'); r.herMin = mins('#herH', '#herM'); save();
+    const half = r.hisMin && r.herMin ? Math.round(r.hisMin / 2) : null;
+    $('#fitNote', el).textContent = half ? `Your halfway point (+${dur(half * MIN)}) reaches her at +${dur(half * r.herMin / r.hisMin * MIN)}, her halfway point.` : 'Leave blank to play in real time.';
+    code = await encode(exportObj()); const ta = $('#code', el); if (ta) ta.value = code;
+  }
+  el.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { code = ''; refresh(); }));
+  refresh();
+}
+function openRecSettings() {
+  sheet(`<h2>More</h2>
+    <p class="muted small">Your entries live only on this phone. After you land, send the log and save a copy.</p>
+    <div class="btns col">
+      <button class="btn plain" data-s="keep">Save a readable copy (backup)</button>
+      <button class="btn plain" data-s="toReplay">Switch to replay mode</button>
+      <button class="btn danger" data-s="wipe">Delete all entries and start over</button>
+      <button class="btn plain" data-s="close">Close</button>
+    </div>`, async (s, b) => {
+      if (s === 'keep') { const res = await shareOrSave(`my-flight-log-${new Date().toISOString().slice(0, 10)}.txt`, readable(exportObj())); if (res === 'saved') toast('Saved to your downloads.'); }
+      if (s === 'toReplay') { S.role = 'replay'; save(); render(); }
+      if (s === 'wipe' && arm(b, 'Tap again to delete everything')) { S.rec = fresh().rec; S.draft = ''; save(); render(); toast('Cleared.'); }
+    });
+}
+function openRepSettings() {
+  const r = S.rep, c = herCtx();
+  const [h, m] = hm(c.herMin);
+  sheet(`<h2>Replay settings</h2>
+    <label class="fld">Your flight time (optional)
+      <span class="pair"><input type="number" id="hh" min="0" max="30" inputmode="numeric" placeholder="hours" value="${h}" aria-label="Hours"><input type="number" id="mm" min="0" max="59" inputmode="numeric" placeholder="minutes" value="${m}" aria-label="Minutes"></span></label>
+    <p class="muted small">${c.hisRef ? `His flight: ${dur(c.hisRef)}. His in-air messages are spaced to fit yours, so his halfway note lands at your halfway point. Leave blank for real time.` : 'His flight length is unknown, so messages play in real time.'}</p>
+    <label class="switch"><span>Practice run (1 minute = 1 hour)</span><input type="checkbox" id="pr" role="switch" ${r.practice ? 'checked' : ''}><i></i></label>
+    <div class="btns col">
+      <button class="btn primary" data-s="save">Save</button>
+      <button class="btn plain" data-s="restart">Restart the replay</button>
+      <button class="btn plain" data-s="reload">Load a different log</button>
+      <button class="btn plain" data-s="toRecord">Switch to record mode</button>
+      <button class="btn plain" data-s="close">Close</button>
+    </div>`, (s, b) => {
+      if (s === 'save') {
+        const hh = parseInt($('#hh').value, 10) || 0, mm = parseInt($('#mm').value, 10) || 0;
+        r.herMin = hh * 60 + mm > 0 ? hh * 60 + mm : 0;   // 0 = she chose real time
+        const pr = $('#pr').checked;
+        if (pr !== r.practice) { r.practice = pr; r.anchors = blank(); r.seen = []; toast(pr ? 'Practice run on. Tap Boarding to start.' : 'Practice off. Ready for the real flight.'); }
+        save(); render();
+      }
+      if (s === 'restart' && arm(b, 'Tap again to restart from the beginning')) { r.anchors = blank(); r.seen = []; save(); render(); }
+      if (s === 'reload' && arm(b, 'Tap again to remove this log')) { r.log = null; r.anchors = blank(); r.seen = []; save(); render(); }
+      if (s === 'toRecord') { S.role = 'record'; save(); render(); }
+    });
+}
+function openEntryEditor(i) {
+  const e = S.rec.entries[i]; if (!e) return;
+  sheet(`<h2>Edit entry</h2><p class="muted small">Logged at ${clock(e.t, e.tz)}</p>
+    <label class="sr" for="et">Entry text</label><textarea id="et" class="input" rows="5">${esc(e.text)}</textarea>
+    <div class="btns"><button class="btn primary" data-s="save">Save</button><button class="btn danger" data-s="del">Delete</button><button class="btn plain" data-s="close">Cancel</button></div>`,
+  (s, b) => {
+    if (s === 'save') { const v = $('#et').value.trim(); if (v) { e.text = v; save(); } closeSheet(); drawRecLog(); }
+    if (s === 'del' && arm(b, 'Tap again to delete')) { S.rec.entries.splice(i, 1); save(); closeSheet(); drawRecLog(); updSaved(); }
+  });
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  if (e.target.closest('.scrim')) return;
+  const b = e.target.closest('[data-act]');
+  if (b) {
+    const a = b.dataset.act;
+    if (a === 'role-record') { S.role = 'record'; save(); render(); }
+    if (a === 'role-replay') { S.role = 'replay'; save(); render(); }
+    if (a === 'export') openExport();
+    if (a === 'settings') S.role === 'record' ? openRecSettings() : openRepSettings();
+    if (a === 'sound') { S.rep.sound = !S.rep.sound; save(); b.innerHTML = S.rep.sound ? I.soundOn : I.soundOff; b.setAttribute('aria-pressed', S.rep.sound); if (S.rep.sound) blip(true); toast(S.rep.sound ? 'Sound on' : 'Sound off'); }
+    if (a === 'install' && deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+    return;
+  }
+  const ph = e.target.closest('[data-phase]');
+  if (ph) return onPhase(ph.dataset.phase);
+  const ed = e.target.closest('[data-edit]');
+  if (ed && S.role === 'record') openEntryEditor(+ed.dataset.edit);
+});
+document.addEventListener('keydown', e => {
+  const ed = e.target.closest?.('[data-edit]');
+  if (ed && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openEntryEditor(+ed.dataset.edit); }
+});
+
+function tick() {
+  const now = Date.now(), timer = $('#timer');
+  if (!timer) return;
+  let A, sp = 1, total = null, route = '', extra = '';
+  if (S.role === 'record') { A = S.rec.anchors; total = S.rec.hisMin; route = S.rec.route; }
+  else if (S.role === 'replay' && S.rep.log) { const c = herCtx(); A = S.rep.anchors; sp = c.sp; total = c.herMin || null; route = S.rep.log.route; extra = S.rep.practice ? 'Practice run' : ''; }
+  else return;
+  const [p, t] = phaseNow(A);
+  timer.textContent = t ? dur((now - t) * sp) : 'Ready';
+  $('#timerLabel').textContent = p ? {boarding: 'since boarding', takeoff: 'in the air', landed: 'since landing'}[p] :
+    S.role === 'record' ? 'tap Boarding on the plane' : 'tap Boarding on your last flight';
+  $('#status').textContent = [p ? PHASE_TEXT[p] : S.role === 'record' ? 'At the airport' : 'Not started', route, extra].filter(Boolean).join(' · ');
+  const pr = $('#progress');
+  if (pr) {
+    const show = !!(total && A.takeoff != null);
+    pr.hidden = !show;
+    if (show) {
+      const f = A.landed != null ? 1 : Math.min(1, Math.max(0, (now - A.takeoff) * sp / (total * MIN)));
+      $('#pfill').style.width = (f * 100) + '%';
+      $('#pplane').style.left = (f * 100) + '%';
+      $('#ptogo').textContent = A.landed != null ? 'Landed' : f >= 1 ? 'Any minute now' : `${dur(total * MIN - (now - A.takeoff) * sp)} to go`;
+    }
+  }
+  if (S.role === 'replay') drawReplay(false);
+}
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (!$('.scrim')) render(); });
+
+/* ---------- offline ---------- */
+try {
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').then(() => { swState = 'ok'; }, () => { swState = 'fail'; if (!$('.scrim')) render(); });
+  } else swState = 'fail';
+} catch (e) { swState = 'fail'; }
+
+/* ---------- start ---------- */
+(async () => {
+  const m = location.hash.match(/^#log=(.+)$/);
+  if (m) {
+    history.replaceState(null, '', location.pathname + location.search);
+    try { const log = await decode(decodeURIComponent(m[1])); importLog(log); return; } catch (e) {}
+  }
+  render();
+})();
+}
+</script>
+</body>
+</html>
