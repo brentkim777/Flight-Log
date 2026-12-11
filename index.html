@@ -180,6 +180,39 @@ summary{min-height:44px;display:flex;align-items:center;color:var(--muted);font-
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
+/* landing finale */
+.finale{position:fixed;inset:0;z-index:30;overflow-y:auto;display:flex;flex-direction:column;align-items:center;color:#fff;
+  padding:max(28px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+  background:radial-gradient(120% 60% at 50% 0%,#ffb27a 0%,transparent 62%),linear-gradient(172deg,#ff8a4c 0%,#d33f2a 52%,#6e190f 100%);animation:fade .45s}
+.finale canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.fin-close{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:2;background:rgba(255,255,255,.18);border-color:transparent;color:#fff;box-shadow:none}
+.fin-wrap{position:relative;z-index:1;width:min(480px,100%);margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.fin-plane{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);animation:land 1.3s cubic-bezier(.2,.8,.2,1)}
+.fin-plane svg{width:38px;height:38px}
+.fin-title{margin:4px 0 0;font-size:clamp(38px,12vw,56px);line-height:1;font-weight:800;letter-spacing:-.04em;text-wrap:balance}
+.fin-sub{margin:0;font-size:17px;opacity:.92}
+.fin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;width:100%;margin-top:6px}
+.fin-stats div{padding:14px 10px;border-radius:18px;background:rgba(255,255,255,.15)}
+.fin-stats b{display:block;font-size:26px;line-height:1.15;font-weight:760;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fin-stats span{font-size:13px;opacity:.88}
+.envelope{position:relative;width:100%;margin-top:34px;padding:0 20px 22px;border-radius:22px;background:#fffaf7;color:#2a120c;box-shadow:0 22px 50px rgba(60,10,0,.35);text-align:center}
+.seal{width:60px;height:60px;margin:-30px auto 12px;border-radius:50%;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#ff8a6e,#b8341f 72%);box-shadow:0 5px 14px rgba(120,20,5,.42),inset 0 -3px 6px rgba(0,0,0,.22)}
+.seal svg{width:26px;height:26px}
+.envelope h3{margin:0 0 4px;font-size:20px;letter-spacing:-.01em}
+.envelope .when{margin:0 0 16px;color:#8a645a;font-size:14px}
+.letter-text{margin:0;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:1.6;color:#2a120c}
+.envelope .btn.primary{background:#d33f2a;color:#fff;width:100%}
+.envelope.opening .seal{animation:seal .6s cubic-bezier(.2,.8,.2,1)}
+.fin-done{width:100%;background:#fff;color:#b8341f;margin-top:6px}
+.letter-card{padding:18px;text-align:center}
+.letter-card .seal{width:48px;height:48px;margin:0 auto 10px}
+.letter-card .seal svg{width:22px;height:22px}
+.letter-card h3{margin:0 0 4px;font-size:17px}
+.letter-card .when{margin:0 0 12px;color:var(--muted);font-size:13px}
+.letter-card .letter-text{color:var(--ink)}
+@keyframes land{from{transform:translate(-70px,-50px) rotate(-18deg);opacity:0}}
+@keyframes seal{40%{transform:scale(1.25) rotate(-8deg)}100%{transform:none}}
 @keyframes ring{0%{box-shadow:0 0 0 0 var(--tint-2)}70%,100%{box-shadow:0 0 0 12px transparent}}
 @keyframes bounce{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 @keyframes appear{from{opacity:0;transform:translateY(8px) scale(.98)}}
@@ -202,7 +235,7 @@ const pad = n => String(n).padStart(2, '0');
 const blank = () => ({boarding: null, takeoff: null, landed: null});
 const fresh = () => ({v: 1, role: null, draft: '',
   rec: {name: '', route: '', anchors: blank(), anchorTz: {}, entries: [], hisMin: null, herMin: null},
-  rep: {log: null, anchors: blank(), herMin: null, practice: false, seen: [], sound: true}});
+  rep: {log: null, anchors: blank(), herMin: null, practice: false, seen: [], sound: true, finaleSeen: false, letterOpened: false}});
 
 let S = load(), saveOk = true, swState = 'pending', deferredPrompt = null, shown = [], typing = Promise.resolve();
 
@@ -305,7 +338,7 @@ function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += 
 function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 function exportObj() {
   const r = S.rec;
-  return {app: 'flightlog', v: 1, name: r.name, route: r.route, hisMin: r.hisMin || null, herMin: r.herMin || null, anchors: r.anchors, anchorTz: r.anchorTz || {},
+  return {app: 'flightlog', v: 1, name: r.name, route: r.route, hisMin: r.hisMin || null, herMin: r.herMin || null, letter: r.letter || null, anchors: r.anchors, anchorTz: r.anchorTz || {},
     entries: r.entries.map(e => ({t: e.t, tz: e.tz, text: e.text}))};
 }
 async function encode(obj) {
@@ -339,6 +372,7 @@ async function decode(text) {
     name: String(o.name || '').slice(0, 40), route: String(o.route || '').slice(0, 40),
     hisMin: num(o.hisMin) > 0 && o.hisMin < 3000 ? o.hisMin : null, herMin: num(o.herMin) > 0 && o.herMin < 3000 ? o.herMin : null,
     anchors: {boarding: num(a.boarding), takeoff: num(a.takeoff), landed: num(a.landed)},
+    letter: o.letter && typeof o.letter.text === 'string' && num(o.letter.t) != null ? {t: o.letter.t, tz: num(o.letter.tz), text: o.letter.text.slice(0, 20000)} : null,
     anchorTz: Object.fromEntries(Object.entries(o.anchorTz || {}).filter(([k, v]) => PH.some(p => p[0] === k) && num(v) != null)),
     entries: o.entries.filter(e => e && num(e.t) != null && typeof e.text === 'string').map(e => ({t: e.t, tz: num(e.tz), text: e.text.slice(0, 5000)})).sort((x, y) => x.t - y.t)
   };
@@ -350,6 +384,7 @@ function readable(log) {
     const l = label(it);
     L.push(`[${l.main} · ${l.sub}]`, it.e.text, '');
   }
+  if (log.letter) L.push('---- Sealed landing letter ----', '', log.letter.text, '');
   return L.join('\n');
 }
 async function shareOrSave(name, body) {
@@ -372,7 +407,7 @@ async function copyText(text) {
   } catch (e) { return false; }
 }
 function importLog(log) {
-  S.rep.log = log; S.rep.anchors = blank(); S.rep.seen = []; S.role = 'replay'; save(); render();
+  S.rep.log = log; S.rep.anchors = blank(); S.rep.seen = []; S.rep.finaleSeen = false; S.rep.letterOpened = false; S.role = 'replay'; save(); render();
   toast(`Loaded ${log.entries.length} entries. No peeking: tap Boarding when you get on the plane.`);
 }
 
@@ -401,6 +436,8 @@ const I = {
   takeoff: svg('<path fill="currentColor" d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"/>'),
   landed: svg('<path fill="currentColor" d="M2.5 19h19v2h-19v-2zm7.18-5.73l4.35 1.16 5.31 1.42c.8.21 1.62-.26 1.84-1.06.21-.8-.26-1.62-1.06-1.84l-5.31-1.42-2.76-9.02L10.12 2v8.28L5.15 8.95l-.93-2.32-1.45-.39v5.17l1.6.43 5.31 1.43z"/>'),
   plane: svg(PLANE),
+  heart: svg('<path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>'),
+  close: svg('<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
   more: svg('<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'),
   send: svg('<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
   soundOn: svg('<path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>'),
@@ -437,7 +474,7 @@ function updSaved() {
   const el = $('#saved'); if (!el) return;
   const n = S.rec.entries.length;
   el.className = 'saved' + (saveOk ? '' : ' bad');
-  el.textContent = saveOk ? (n ? `Saved on this phone · ${n} ${n === 1 ? 'entry' : 'entries'}` : '') : "Couldn't save. Send your log now!";
+  el.textContent = saveOk ? [n ? `Saved on this phone · ${n} ${n === 1 ? 'entry' : 'entries'}` : '', S.rec.letter ? 'landing letter sealed' : ''].filter(Boolean).join(' · ') : "Couldn't save. Send your log now!";
 }
 function installHint() {
   if (swState === 'fail') return `<div class="hint warn">This copy can't work offline. Open the app from its real web address before the flight.</div>`;
@@ -579,9 +616,11 @@ function viewReplay() {
     `<button class="icon-btn" data-act="sound" aria-pressed="${S.rep.sound}" aria-label="Sound">${S.rep.sound ? I.soundOn : I.soundOff}</button><button class="icon-btn" data-act="settings" aria-label="More">${I.more}</button>`) +
     flightCard(S.rep.anchors, {}) + `
     <section class="feed" id="log" aria-live="polite"></section>
-    <p class="end" id="next"></p>${installHint()}`;
+    <p class="end" id="next"></p>
+    <div id="letterSlot"></div>${installHint()}`;
   shown = [];
-  drawReplay(true); tick();
+  drawReplay(true); tick(); drawLetterSlot();
+  if (S.rep.anchors.landed != null && !S.rep.finaleSeen) setTimeout(showFinale, 400);
 }
 function reveal(el, text) {
   return new Promise(res => {
@@ -648,11 +687,17 @@ function onPhase(k) {
   const mode = S.role === 'record' ? 'rec' : 'rep';
   const A = mode === 'rec' ? S.rec.anchors : S.rep.anchors, lab = PH.find(p => p[0] === k)[1];
   if (A[k] != null) return openAnchorEditor(mode, k);
+  if (mode === 'rep' && k === 'landed' && !onPhase.ok) {
+    return sheet(`<h2>Landed?</h2><p class="muted small">This unlocks everything that's left${S.rep.log.letter ? ' and his sealed letter' : ''}. Only tap it once you're on the ground.</p>
+      <div class="btns"><button class="btn primary" data-s="yes">Yes, we landed</button><button class="btn plain" data-s="close">Not yet</button></div>`,
+      s => { if (s === 'yes') { closeSheet(); onPhase.ok = true; onPhase(k); onPhase.ok = false; } });
+  }
   A[k] = Date.now();
   if (mode === 'rec') (S.rec.anchorTz ||= {})[k] = new Date().getTimezoneOffset();
   save(); render(); audio();
   toast(`${lab} at ${clock(A[k])}. Tap it again to change the time.`);
   if (mode === 'rec' && k === 'landed') setTimeout(() => toast('Welcome to Korea! Tap Send log when you have signal.'), 3600);
+  if (mode === 'rep' && k === 'landed') { closeSheet(); $('#toast')?.classList.remove('on'); }
 }
 
 function openExport() {
@@ -660,6 +705,7 @@ function openExport() {
   let code = '';
   const el = sheet(`<h2>Send your log</h2>
     ${r.anchors.landed == null ? `<p class="warn small">You haven't tapped Landed yet. Fine for a test, but tap it before the real send.</p>` : ''}
+    ${r.letter ? `<p class="muted small">Landing letter sealed. It opens when she taps Landed.</p>` : `<div class="btns"><button class="btn soft" data-s="letter">Write her landing letter (optional)</button></div>`}
     <label class="fld">Your name (shows on her screen)<input type="text" id="nm" maxlength="40" autocomplete="given-name" placeholder="e.g. Alex" value="${esc(r.name)}"></label>
     <label class="fld">Flight<input type="text" id="rt" maxlength="40" placeholder="e.g. LAX to ICN" value="${esc(r.route)}"></label>
     <p class="fld" style="margin-bottom:0">Scheduled flight times, so your messages fit her flight</p>
@@ -680,6 +726,7 @@ function openExport() {
       <button class="btn plain" data-s="keep">Save a readable copy for yourself</button>
       <button class="btn plain" data-s="close">Done</button>
     </div>`, async (s) => {
+      if (s === 'letter') return openLetter();
       if (!code) await refresh();
       if (s === 'file') {
         const res = await shareOrSave(`flight-log-${new Date().toISOString().slice(0, 10)}.txt`, `Flight Log for ${r.name || 'you'}. Open this file in the Flight Log app. No peeking!\n\n${code}\n`);
@@ -692,7 +739,7 @@ function openExport() {
       }
       if (s === 'keep') { const res = await shareOrSave(`my-flight-log-${new Date().toISOString().slice(0, 10)}.txt`, readable(exportObj())); if (res === 'saved') toast('Saved to your downloads.'); }
       if (s === 'preview') {
-        S.rep.log = await decode(code); S.rep.anchors = blank(); S.rep.seen = []; S.rep.herMin = null; S.rep.practice = true; S.role = 'replay'; save(); render();
+        S.rep.log = await decode(code); S.rep.anchors = blank(); S.rep.seen = []; S.rep.finaleSeen = false; S.rep.letterOpened = false; S.rep.herMin = null; S.rep.practice = true; S.role = 'replay'; save(); render();
         toast('Practice run: 1 minute = 1 hour. Tap Boarding, then Wheels up. Switch back under More.');
       }
     });
@@ -708,18 +755,120 @@ function openExport() {
   el.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { code = ''; refresh(); }));
   refresh();
 }
+function openLetter() {
+  const r = S.rec;
+  if (r.letter) {
+    sheet(`<h2>Her landing letter</h2><p class="muted small">Sealed at ${clock(r.letter.t, r.letter.tz)}. It opens on her phone when she taps Landed. Sealed letters can't be changed.</p>
+      <div class="btns"><button class="btn plain" data-s="close">OK</button></div>`);
+    return;
+  }
+  const el = sheet(`<h2>Her landing letter</h2>
+    <p class="muted small">This stays sealed until she taps <b>Landed</b>, then it opens on a "Welcome to Korea" screen. Once you seal it, you can't change it.</p>
+    <label class="sr" for="lt">Letter</label><textarea id="lt" class="input" rows="8" placeholder="Write something for when she lands...">${esc(S.letterDraft || '')}</textarea>
+    <div class="btns"><button class="btn primary" data-s="seal">Seal it</button><button class="btn plain" data-s="close">Not yet</button></div>`,
+  (s, b) => {
+    if (s !== 'seal') return;
+    const v = $('#lt').value.trim();
+    if (!v) { toast('Write something first.'); return; }
+    if (!arm(b, 'Tap again to seal it for good')) return;
+    r.letter = {t: Date.now(), tz: new Date().getTimezoneOffset(), text: v};
+    S.letterDraft = ''; save(); closeSheet(); render();
+    toast('Sealed. She opens it when she lands.');
+  });
+  $('#lt', el).addEventListener('input', e => { S.letterDraft = e.target.value; save(); });
+}
+
+/* ---------- landing finale (her side) ---------- */
+function letterWhen(L, log) {
+  const a = log.anchors || {};
+  const where = a.landed != null && L.t >= a.landed ? 'after he landed' : a.takeoff != null && L.t >= a.takeoff ? 'on his flight' : 'before his flight';
+  return `Written ${where} · ${clock(L.t, L.tz)}`;
+}
+function envelopeHTML(log, opened) {
+  const L = log.letter, who = log.name || 'him';
+  return `<div class="envelope" id="env"><div class="seal">${I.heart}</div>
+    <h3>${opened ? `From ${esc(who)}` : `A sealed letter from ${esc(who)}`}</h3>
+    <p class="when">${letterWhen(L, log)}</p>
+    ${opened ? `<p class="letter-text appear">${esc(L.text)}</p>` : `<button class="btn primary" data-f="open">Open it</button>`}
+  </div>`;
+}
+function drawLetterSlot() {
+  const slot = $('#letterSlot'), log = S.rep.log;
+  if (!slot || !log) return;
+  if (!log.letter || S.rep.anchors.landed == null) { slot.innerHTML = ''; return; }
+  const who = log.name || 'him';
+  slot.innerHTML = S.rep.letterOpened
+    ? `<section class="card letter-card"><div class="seal">${I.heart}</div><h3>From ${esc(who)}</h3><p class="when">${letterWhen(log.letter, log)}</p><p class="letter-text">${esc(log.letter.text)}</p></section>`
+    : `<section class="card letter-card"><div class="seal">${I.heart}</div><h3>A sealed letter from ${esc(who)}</h3><p class="when">Opens now that you've landed</p><button class="btn primary wide" data-act="open-letter">Open it</button></section>`;
+}
+function confetti(cv) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+  const cols = ['#ffffff', '#ffe08a', '#ffb27a', '#ffd6cc', '#fff1e6'];
+  const ps = Array.from({length: 150}, () => ({x: Math.random() * W, y: -20 - Math.random() * H * .6, vx: (Math.random() - .5) * 2.2, vy: 2 + Math.random() * 3.2,
+    r: Math.random() * 6, vr: (Math.random() - .5) * .25, w: 6 + Math.random() * 6, h: 9 + Math.random() * 8, c: cols[(Math.random() * cols.length) | 0]}));
+  const t0 = performance.now();
+  (function frame(t) {
+    if (!cv.isConnected) return;
+    const age = t - t0;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.x += p.vx + Math.sin((t + p.y) / 300) * .6; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 4200) / 1300); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(t / 260 + p.x)));
+      ctx.restore();
+    }
+    if (age < 5600) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+  })(t0);
+}
+function showFinale() {
+  const r = S.rep, log = r.log, H = r.anchors;
+  if (!log || H.landed == null || $('.finale')) return;
+  const c = herCtx(), n = log.entries.length, who = log.name || 'him';
+  const air = H.takeoff != null ? dur((H.landed - H.takeoff) * c.sp) : null;
+  const el = document.createElement('div');
+  el.className = 'finale'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Welcome to Korea');
+  el.innerHTML = `<canvas aria-hidden="true"></canvas>
+    <button class="icon-btn fin-close" data-f="close" aria-label="Close">${I.close}</button>
+    <div class="fin-wrap">
+      <div class="fin-plane">${I.landed}</div>
+      <h2 class="fin-title">Welcome to Korea</h2>
+      <p class="fin-sub">You landed at ${clock(H.landed)}${log.route ? ' · ' + esc(log.route) : ''}</p>
+      <div class="fin-stats">${air ? `<div><b>${air}</b><span>in the air</span></div>` : ''}<div><b>${n}</b><span>${n === 1 ? 'message' : 'messages'} from ${esc(who)}</span></div></div>
+      ${log.letter ? envelopeHTML(log, r.letterOpened) : ''}
+      <button class="btn fin-done" data-f="close">Back to the log</button>
+    </div>`;
+  document.body.append(el);
+  r.finaleSeen = true; save();
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    if (b.dataset.f === 'close') { el.remove(); drawLetterSlot(); return; }
+    if (b.dataset.f === 'open') {
+      r.letterOpened = true; save(); blip(true);
+      const env = $('#env', el); env.outerHTML = envelopeHTML(log, true);
+      $('#env', el).classList.add('opening');
+    }
+  });
+  confetti($('canvas', el)); blip(true); setTimeout(() => blip(true), 260);
+  $('.fin-done', el).focus({preventScroll: true});
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const f = $('.finale'); if (f) { f.remove(); drawLetterSlot(); } } });
+
 function openRecSettings() {
   sheet(`<h2>More</h2>
-    <p class="muted small">Your entries live only on this phone. After you land, send the log and save a copy.</p>
+    <p class="muted small">Your entries live only on this phone. After you land, send the log and save a copy. Deleting everything also deletes the landing letter.</p>
     <div class="btns col">
+      <button class="btn soft" data-s="letter">${S.rec.letter ? 'Landing letter: sealed' : 'Write her landing letter'}</button>
       <button class="btn plain" data-s="keep">Save a readable copy (backup)</button>
       <button class="btn plain" data-s="toReplay">Switch to replay mode</button>
       <button class="btn danger" data-s="wipe">Delete all entries and start over</button>
       <button class="btn plain" data-s="close">Close</button>
     </div>`, async (s, b) => {
       if (s === 'keep') { const res = await shareOrSave(`my-flight-log-${new Date().toISOString().slice(0, 10)}.txt`, readable(exportObj())); if (res === 'saved') toast('Saved to your downloads.'); }
+      if (s === 'letter') return openLetter();
       if (s === 'toReplay') { S.role = 'replay'; save(); render(); }
-      if (s === 'wipe' && arm(b, 'Tap again to delete everything')) { S.rec = fresh().rec; S.draft = ''; save(); render(); toast('Cleared.'); }
+      if (s === 'wipe' && arm(b, 'Tap again to delete everything')) { S.rec = fresh().rec; S.draft = ''; S.letterDraft = ''; save(); render(); toast('Cleared.'); }
     });
 }
 function openRepSettings() {
@@ -741,11 +890,11 @@ function openRepSettings() {
         const hh = parseInt($('#hh').value, 10) || 0, mm = parseInt($('#mm').value, 10) || 0;
         r.herMin = hh * 60 + mm > 0 ? hh * 60 + mm : 0;   // 0 = she chose real time
         const pr = $('#pr').checked;
-        if (pr !== r.practice) { r.practice = pr; r.anchors = blank(); r.seen = []; toast(pr ? 'Practice run on. Tap Boarding to start.' : 'Practice off. Ready for the real flight.'); }
+        if (pr !== r.practice) { r.practice = pr; r.anchors = blank(); r.seen = []; r.finaleSeen = false; r.letterOpened = false; toast(pr ? 'Practice run on. Tap Boarding to start.' : 'Practice off. Ready for the real flight.'); }
         save(); render();
       }
-      if (s === 'restart' && arm(b, 'Tap again to restart from the beginning')) { r.anchors = blank(); r.seen = []; save(); render(); }
-      if (s === 'reload' && arm(b, 'Tap again to remove this log')) { r.log = null; r.anchors = blank(); r.seen = []; save(); render(); }
+      if (s === 'restart' && arm(b, 'Tap again to restart from the beginning')) { r.anchors = blank(); r.seen = []; r.finaleSeen = false; r.letterOpened = false; save(); render(); }
+      if (s === 'reload' && arm(b, 'Tap again to remove this log')) { r.log = null; r.anchors = blank(); r.seen = []; r.finaleSeen = false; r.letterOpened = false; save(); render(); }
       if (s === 'toRecord') { S.role = 'record'; save(); render(); }
     });
 }
@@ -757,6 +906,7 @@ document.addEventListener('click', e => {
     const a = b.dataset.act;
     if (a === 'role-record') { S.role = 'record'; save(); render(); }
     if (a === 'role-replay') { S.role = 'replay'; save(); render(); }
+    if (a === 'open-letter') { showFinale(); return; }
     if (a === 'theme') { S.theme = curTheme() === 'dark' ? 'light' : 'dark'; save(); applyTheme(S.theme); }
     if (a === 'export') openExport();
     if (a === 'settings') S.role === 'record' ? openRecSettings() : openRepSettings();

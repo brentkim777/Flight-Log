@@ -1,7 +1,7 @@
 // Flight Log service worker: keeps a copy of the app on the phone so it opens with no signal.
 // Serves the saved copy first, then quietly refreshes it in the background when online.
 // Bump VERSION whenever you upload a changed file.
-const VERSION = 'flightlog-v5';
+const VERSION = 'flightlog-v6';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
