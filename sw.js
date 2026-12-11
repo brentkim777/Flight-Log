@@ -1,7 +1,7 @@
 // Flight Log service worker: keeps a copy of the app on the phone so it opens with no signal.
 // Serves the saved copy first, then quietly refreshes it in the background when online.
 // Bump VERSION whenever you upload a changed file.
-const VERSION = 'flightlog-v3';
+const VERSION = 'flightlog-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -22,9 +22,16 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const key = req.mode === 'navigate' ? new URL('./index.html', self.registration.scope).href : req;
+  // Only the app's own page counts as "the app". Opening any other file in the browser
+  // (sw.js, the manifest, an icon) is left to the network and never saved as the app.
+  const scope = new URL(self.registration.scope).pathname;
+  const isApp = url.pathname === scope || url.pathname === scope + 'index.html';
+  if (req.mode === 'navigate' && !isApp) return;
+
+  const key = isApp ? new URL('./index.html', self.registration.scope).href : req;
   const network = fetch(req).then(async res => {
-    if (res && res.ok && !res.redirected) {
+    const type = (res && res.headers.get('content-type')) || '';
+    if (res && res.ok && !res.redirected && (!isApp || type.includes('text/html'))) {
       const cache = await caches.open(VERSION);
       await cache.put(key, res.clone());
     }
