@@ -3,9 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#f2f3f6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0e11" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="tc" content="#f2f3f6">
 <meta name="color-scheme" content="light dark">
+<script>
+// Pick light or dark before anything draws: the saved choice, otherwise the phone's setting.
+(function () {
+  var t; try { t = (JSON.parse(localStorage.getItem('flightlog.v1') || '{}') || {}).theme; } catch (e) {}
+  if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('tc').setAttribute('content', t === 'dark' ? '#0d0e11' : '#f2f3f6');
+})();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,7 +26,7 @@
 /* VOICE: warm and personal, like a message thread from someone you love
    IDEA: a chat thread crossed with an in-flight map: his notes arrive as bubbles while a little plane crosses the progress bar
    PICTURE: the flight card (big timer, progress bar, three-step tracker), then the thread
-   COLOUR and TYPE: soft neutral ground, one coral accent, follows the phone's light/dark setting; the phone's own system font
+   COLOUR and TYPE: soft neutral ground, one coral accent, light/dark follows the phone until toggled; the phone's own system font
    LAYOUT: one column, large title, flight card, feed, composer docked at the bottom */
 :root{
   color-scheme:light dark;
@@ -29,11 +37,12 @@
   --shadow:0 1px 2px rgba(17,20,28,.05),0 6px 20px rgba(17,20,28,.06);
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
-@media (prefers-color-scheme:dark){:root{
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;
   --bg:#0d0e11;--card:#17191e;--card2:#1d2026;--ink:#f0f1f3;--muted:#a2a8b3;--faint:#6f7682;--line:#2a2e36;
   --accent:#ff735e;--accent-2:#ffa067;--accent-text:#ff8d7a;--on-accent:#230b06;--tint:rgba(255,115,94,.13);--tint-2:rgba(255,115,94,.3);
   --out:#3a1f1a;--out-ink:#ffe4de;--in:#1f2228;--in-ink:#f0f1f3;
-  --bad:#ff8b7c;--warn:#ffbe5c;--shadow:0 1px 0 rgba(255,255,255,.03),0 8px 24px rgba(0,0,0,.35)}}
+  --bad:#ff8b7c;--warn:#ffbe5c;--shadow:0 1px 0 rgba(255,255,255,.03),0 8px 24px rgba(0,0,0,.35)}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;min-height:100dvh;
@@ -42,10 +51,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-w
 svg{display:block}
 
 /* header */
-.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:6px}
+.top{display:flex;flex-direction:column;padding-top:2px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
 .top h1{margin:0;font-size:30px;line-height:1.1;font-weight:760;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
 .status{margin:6px 0 0;color:var(--muted);font-size:15px}
-.actions{display:flex;gap:8px;align-items:center;flex:none;padding-top:2px}
+.actions{display:flex;gap:8px;align-items:center}
 .icon-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow);padding:0}
 .icon-btn[aria-pressed=true]{color:var(--accent)}
 
@@ -146,13 +156,13 @@ details{margin-top:12px}
 summary{min-height:44px;display:flex;align-items:center;color:var(--muted);font-weight:600;cursor:pointer}
 
 /* welcome */
-.welcome{padding:22px 20px 20px;overflow:hidden;background:radial-gradient(120% 70% at 50% 0%,var(--tint) 0%,transparent 70%),var(--card)}
+.welcome{position:relative;padding:22px 20px 20px;overflow:hidden;background:radial-gradient(120% 70% at 50% 0%,var(--tint) 0%,transparent 70%),var(--card)}
 .art{width:100%;height:auto;max-height:130px;margin:0 auto 6px}
 .art .a1{fill:var(--accent);color:var(--accent)}.art .a2{fill:var(--accent-2)}
 .art text{fill:var(--faint);font:600 11px var(--sans)}
 .hero{margin:6px 0 4px;font-size:36px;line-height:1.05;font-weight:780;letter-spacing:-.035em}
 .lede{margin:0 0 18px;font-size:19px;line-height:1.35;color:var(--muted);text-wrap:balance}
-.sample{padding:14px;border-radius:18px;background:var(--bg);margin-bottom:6px}
+.corner{position:absolute;top:14px;right:14px;z-index:1}
 .fine{margin:0 0 16px;font-size:13px;color:var(--faint)}
 .stack+.fine{margin:14px 0 0}
 
@@ -394,6 +404,8 @@ const I = {
   more: svg('<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'),
   send: svg('<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
   soundOn: svg('<path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>'),
+  sun: svg('<path fill="currentColor" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z"/>'),
+  moon: svg('<path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>'),
   soundOff: svg('<path fill="currentColor" d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/>')
 };
 
@@ -436,8 +448,20 @@ function installHint() {
   if (ios) return `<div class="hint"><span>Before the flight: tap <b>Share</b>, then <b>Add to Home Screen</b>, and always open it from there.</span></div>`;
   return `<div class="hint"><span>Before the flight: open the browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>.</span></div>`;
 }
+const curTheme = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  $('#tc')?.setAttribute('content', t === 'dark' ? '#0d0e11' : '#f2f3f6');
+  document.querySelectorAll('[data-act=theme]').forEach(b => { b.innerHTML = t === 'dark' ? I.sun : I.moon; b.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'); });
+}
+function themeBtn() {
+  const d = curTheme() === 'dark';
+  return `<button class="icon-btn" data-act="theme" aria-label="${d ? 'Switch to light mode' : 'Switch to dark mode'}">${d ? I.sun : I.moon}</button>`;
+}
+// Until someone taps the toggle, keep following the phone's own setting.
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', e => { if (!S.theme) applyTheme(e.matches ? 'dark' : 'light'); });
 function topHTML(title, actions, sub = '') {
-  return `<header class="top"><div><h1>${esc(title)}</h1><p class="status" id="status">${esc(sub)}</p></div><div class="actions">${actions}</div></header>`;
+  return `<header class="top"><div class="toolbar">${themeBtn()}<div class="actions">${actions}</div></div><h1>${esc(title)}</h1><p class="status" id="status">${esc(sub)}</p></header>`;
 }
 function stepsHTML(A, tzs) {
   const nextK = PH.find(([k]) => A[k] == null)?.[0];
@@ -460,7 +484,7 @@ function flightCard(A, tzs) {
 }
 function msgHTML(it, o = {}) {
   if (it.kind === 'div') return `<div class="sep" data-key="${it.key}"><span>${I[it.phase]}${esc(it.label)}${o.time ? ' · ' + clock(it.t, it.tz) : ''}</span></div>`;
-  const l = label(it);
+  const l = o.bare ? {main: clock(it.e.t, it.e.tz), sub: 'at the airport'} : label(it);
   return `<article class="msg ${o.out ? 'out' : 'in'}" data-key="${it.key}">` +
     `<div class="meta"><b>${esc(l.main)}</b><span>${esc(l.sub)}</span>${o.isNew ? '<span class="new">New</span>' : ''}</div>` +
     (o.hide ? `<div class="bubble typing" aria-label="Typing"><i></i><i></i><i></i></div>` : `<div class="bubble">${esc(it.e.text)}</div>`) +
@@ -478,6 +502,7 @@ function render() {
 function viewWelcome() {
   app.innerHTML = `
   <section class="card welcome">
+    <div class="corner">${themeBtn()}</div>
     <svg class="art" viewBox="0 0 320 112" aria-hidden="true">
       <defs><linearGradient id="arc" x1="0" x2="1"><stop offset="0" style="stop-color:var(--accent-2)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient></defs>
       <path d="M22 88 Q160 -10 298 88" fill="none" stroke="url(#arc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>
@@ -487,12 +512,6 @@ function viewWelcome() {
     </svg>
     <h1 class="hero">Flight Log</h1>
     <p class="lede">A diary you write on your flight, replayed on theirs.</p>
-    <div class="feed sample" aria-hidden="true">
-      <article class="msg in"><div class="meta"><b>+12m</b><span>14:31</span></div><div class="bubble">Wheels up. Already miss you.</div></article>
-      <article class="msg in"><div class="meta"><b>+4h 40m</b><span>18:59</span><span class="new">New</span></div><div class="bubble">Turbulence. Holding the armrest like it's your hand.</div></article>
-      <article class="msg in"><div class="bubble typing"><i></i><i></i><i></i></div></article>
-    </div>
-    <p class="fine">Sample entries</p>
     <div class="stack">
       <button class="btn primary" data-act="role-record">I'm flying first: record</button>
       <button class="btn plain" data-act="role-replay">I'm getting the replay</button>
@@ -530,7 +549,7 @@ function viewRecord() {
 }
 function drawRecLog(scroll) {
   const log = $('#log'); if (!log) return;
-  log.innerHTML = items(S.rec).map(it => msgHTML(it, {time: true, out: true})).join('') + (S.rec.entries.length ? '' :
+  log.innerHTML = items(S.rec).map(it => msgHTML(it, {time: true, out: true, bare: S.rec.anchors.boarding == null && S.rec.anchors.takeoff == null})).join('') + (S.rec.entries.length ? '' :
     `<div class="card empty">Nothing logged yet. Start at the airport: the gate, the snack, how you feel.<br><br>Tap <b>Boarding</b> on the plane and <b>Wheels up</b> at takeoff.<br><br>Once you log a message it's locked in. No going back to edit.</div>`);
   if (scroll) { const last = log.lastElementChild; last?.classList.add('appear'); $('#composer')?.scrollIntoView({block: 'end', behavior: 'smooth'}); }
 }
@@ -738,6 +757,7 @@ document.addEventListener('click', e => {
     const a = b.dataset.act;
     if (a === 'role-record') { S.role = 'record'; save(); render(); }
     if (a === 'role-replay') { S.role = 'replay'; save(); render(); }
+    if (a === 'theme') { S.theme = curTheme() === 'dark' ? 'light' : 'dark'; save(); applyTheme(S.theme); }
     if (a === 'export') openExport();
     if (a === 'settings') S.role === 'record' ? openRecSettings() : openRepSettings();
     if (a === 'sound') { S.rep.sound = !S.rep.sound; save(); b.innerHTML = S.rep.sound ? I.soundOn : I.soundOff; b.setAttribute('aria-pressed', S.rep.sound); if (S.rep.sound) blip(true); toast(S.rep.sound ? 'Sound on' : 'Sound off'); }
